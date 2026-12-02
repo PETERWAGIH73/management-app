@@ -1331,7 +1331,7 @@ function exportExpensesPdf() {
     <h2>عمولات البياعين</h2><table><thead><tr><th>البياع</th><th>أيام الإجازة</th><th>المستحق</th></tr></thead><tbody>
       ${commissionRows || `<tr><td colspan="3">لا يوجد بياعون بالعمولة</td></tr>`}
     </tbody></table>
-    <h2>الرواتب الثابتة</h2><table><thead><tr><th>البياع</th><th>المستحق</th></tr></thead><tbody>
+    <h2>الرواتب الثابتة</h2><table><thead><tr><th>الأسم</th><th>المستحق</th></tr></thead><tbody>
       ${fixedRows || `<tr><td colspan="2">لا توجد رواتب ثابتة</td></tr>`}
     </tbody></table>
     `;
@@ -1360,8 +1360,8 @@ function exportProfitPdf() {
       </div>
       <div class="metric">المجموع الكلي للمصروفات<b>${m(p.expenses)}</b></div>
     </div><h2>مرتبات بياعين العمولة</h2><table><thead><tr><th>البياع</th><th>أيام الإجازة</th><th>المستحق</th><th>المسحوبات</th><th>المتبقي</th></tr></thead><tbody>${sellerRows || `<tr><td colspan="5">لا يوجد بياعون</td></tr>`}</tbody></table>
-    <h2>الرواتب الثابتة</h2><table><thead><tr><th>البياع</th><th>المستحق</th><th>المسحوبات</th><th>المتبقي</th></tr></thead><tbody>${fixedRows || `<tr><td colspan="4">لا توجد رواتب ثابتة</td></tr>`}</tbody></table>
-    <h2>توزيع أرباح الشركاء</h2><table><thead><tr><th>الشريك</th><th>النسبة</th><th>النصيب</th></tr></thead><tbody>${partnerRows || `<tr><td colspan="3">لا يوجد شركاء</td></tr>`}</tbody></table>`;
+    <h2>الرواتب الثابتة</h2><table><thead><tr><th>الأسم</th><th>المستحق</th><th>المسحوبات</th><th>المتبقي</th></tr></thead><tbody>${fixedRows || `<tr><td colspan="4">لا توجد رواتب ثابتة</td></tr>`}</tbody></table>
+    <h2>توزيع أرباح الشركاء</h2><table><thead><tr><th>الشريك</th><th>النسبة</th><th>الربح</th></tr></thead><tbody>${partnerRows || `<tr><td colspan="3">لا يوجد شركاء</td></tr>`}</tbody></table>`;
   printPdf(`تقرير الأرباح - ${meta()[1]}`, `الفترة: من ${period.from} إلى ${period.to}`, content);
 }
 
@@ -1909,14 +1909,14 @@ function profits() {
       
       <div class="card">مصروفات كاش <strong>${m(p.normalExpenses)}</strong></div>
       <div class="card">دفعات التجار <strong>${m(p.traderPayments)}</strong></div>
-      <div class="card">إجمالي مرتبات البائعين <strong>${m(p.salariesTotal)}</strong></div>
+      <div class="card">إجمالي العمولة <strong>${m(p.salariesTotal)}</strong></div>
       <div class="card">إجمالي الرواتب الثابتة <strong>${m(p.fixedSalariesTotal)}</strong></div>
       ${meta()[2] ? `<div class="card">سعر القطع المستبعد <strong>${m(p.pieces)}</strong></div>` : ""}
       
       <div class="card" style="border: 2px solid var(--green);">صافي ربح الشركاء <strong>${m(p.netProfit)}</strong></div>
     </div>
 
-    <h3>مرتبات البائعين</h3>
+    <h3>مرتبات العمولة</h3>
     ${shop._auditSalarySettings && (shop._auditSalarySettings._auditCreatedBy !== ADMIN_UID || shop._auditSalarySettings._auditUpdatedBy !== ADMIN_UID) ? `<p class="audit-settings-note">آخر تغيير لإعدادات الرواتب بواسطة: ${escapeAuditText(shop._auditSalarySettings._auditUpdatedByName || shop._auditSalarySettings._auditCreatedByName || "أدمن آخر")}</p>` : ""}
     <div class="table-scroll">
       <table>
