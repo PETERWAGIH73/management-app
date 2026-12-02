@@ -984,11 +984,13 @@ function exchange() {
         <button onclick="saveEx()">${r.id ? "تعديل" : "حفظ"}</button>
         <button class="gray" onclick="box('exsum')">متوسط الشهر</button>
         <button class="gray" onclick="box('exlist')">أيام التغيير</button>
+        <button class="gray" onclick="exportExchangePdf()">PDF</button>
       </div>
     ` : `
       <div class="row">
         <button class="gray" onclick="box('exsum')">متوسط الشهر</button>
         <button class="gray" onclick="box('exlist')">أيام التغيير</button>
+        <button class="gray" onclick="exportExchangePdf()">PDF</button>
       </div>
     `}
 
@@ -1031,6 +1033,26 @@ function saveEx() {
     da: n(da.value), dr: n(dr.value),
     ba: n(ba.value), br: n(br.value)
   });
+}
+
+function exportExchangePdf() {
+  const list = fl(st().exchange).slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  const totalEuro = list.reduce((sum, x) => sum + n(x.ea), 0);
+  const totalDollar = list.reduce((sum, x) => sum + n(x.da), 0);
+  const totalGbp = list.reduce((sum, x) => sum + n(x.ba), 0);
+  const totalEuroEgp = list.reduce((sum, x) => sum + n(x.ea) * n(x.er), 0);
+  const totalDollarEgp = list.reduce((sum, x) => sum + n(x.da) * n(x.dr), 0);
+  const totalGbpEgp = list.reduce((sum, x) => sum + n(x.ba) * n(x.br), 0);
+  const stats = exStats();
+  const headers = ["التاريخ", "يورو", "سعر اليورو", "إجمالي المصري", "دولار", "سعر الدولار", "إجمالي المصري", "جنيه إنجليزي", "سعر الإنجليزي", "إجمالي المصري"];
+  const rows = list.map(x => `<tr><td>${x.date || ""}</td><td>${m(x.ea)}</td><td>${m(x.er)}</td><td>${m(n(x.ea) * n(x.er))}</td><td>${m(x.da)}</td><td>${m(x.dr)}</td><td>${m(n(x.da) * n(x.dr))}</td><td>${m(x.ba)}</td><td>${m(x.br)}</td><td>${m(n(x.ba) * n(x.br))}</td></tr>`).join("");
+  const content = `<div class="summary-grid">
+      <div class="metric">إجمالي اليورو<b>${m(totalEuro)}</b></div><div class="metric">إجمالي الدولار<b>${m(totalDollar)}</b></div><div class="metric">إجمالي الجنيه الإنجليزي<b>${m(totalGbp)}</b></div>
+      <div class="metric">إجمالي المصري لليورو<b>${m(totalEuroEgp)}</b></div><div class="metric">إجمالي المصري للدولار<b>${m(totalDollarEgp)}</b></div><div class="metric">إجمالي المصري للجنيه الإنجليزي<b>${m(totalGbpEgp)}</b></div>
+      <div class="metric">متوسط سعر اليورو<b>${m(stats.eavg)}</b></div><div class="metric">متوسط سعر الدولار<b>${m(stats.davg)}</b></div><div class="metric">متوسط سعر الجنيه الإنجليزي<b>${m(stats.bavg)}</b></div>
+      <div class="metric">إجمالي المصري الكلي<b>${m(totalEuroEgp + totalDollarEgp + totalGbpEgp)}</b></div>
+    </div><h2>تفاصيل تغيير العملة</h2><table><thead><tr>${headers.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows || `<tr><td colspan="10">لا توجد عمليات تغيير عملة</td></tr>`}</tbody></table>`;
+  printPdf(`تقرير تغيير العملة - ${meta()[1]}`, `الفترة: من ${period.from} إلى ${period.to}`, content);
 }
 
 /* =========================================================
@@ -1277,12 +1299,10 @@ function printPdf(title, subtitle, content) {
 function exportExpensesPdf() {
   const shop = st();
   const p = profitCalc();
-  const advances = sellerAdvanceSummary().withdrawals;
   const cashExpenses = fl(shop.expenses || []);
   const traderPayments = fl(shop.traderTx || []).filter(x => x.kind === "payment");
   const withdrawals = fl(shop.withdrawals || []);
-  const withdrawalTotal = withdrawals.reduce((sum, x) => sum + n(x.amount), 0);
-  const storeExpenseTotal = p.normalExpenses + p.traderPayments + withdrawalTotal;
+  const storeExpenseTotal = p.normalExpenses + p.traderPayments;
   const payrollTotal = p.salariesTotal + p.fixedSalariesTotal;
   const storeExpenseRows = [
     ...cashExpenses.map(x => ({ date: x.date, item: x.item, type: x.type || "مصروف كاش", amount: x.amount })),
@@ -1290,14 +1310,12 @@ function exportExpensesPdf() {
   ].sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
   const commissionRows = (shop.sellers || []).map(s => {
     const due = n(p.salaryBySeller?.[s.id]);
-    const advance = n(advances[s.name]);
     const leaveDays = vacationDaysInRange(s.id, period.from, period.to, shop.vacations || []);
-    return `<tr><td>${s.name}</td><td>${leaveDays}</td><td>${m(due)}</td><td>${m(advance)}</td><td>${m(due - advance)}</td></tr>`;
+    return `<tr><td>${s.name}</td><td>${leaveDays}</td><td>${m(due)}</td></tr>`;
   }).join("");
   const fixedRows = (shop.fixedSellers || []).map(s => {
     const due = n(s.salary);
-    const advance = n(advances[s.name]);
-    return `<tr><td>${s.name}</td><td>${m(due)}</td><td>${m(advance)}</td><td>${m(due - advance)}</td></tr>`;
+    return `<tr><td>${s.name}</td><td>${m(due)}</td></tr>`;
   }).join("");
   const content = `<div class="summary-grid">
       <div class="metric">مصروفات المحل<b>${m(storeExpenseTotal)}</b></div>
@@ -1310,11 +1328,11 @@ function exportExpensesPdf() {
     <h2>دفعات التجار بالتفصيل</h2><table><thead><tr><th>التاريخ</th><th>التاجر</th><th>القيمة</th></tr></thead><tbody>
       ${traderPayments.map(x => `<tr><td>${x.date}</td><td>${x.name}</td><td>${m(x.amount)}</td></tr>`).join("") || `<tr><td colspan="3">لا توجد دفعات للتجار في الفترة</td></tr>`}
     </tbody></table>
-    <h2>عمولات البياعين</h2><table><thead><tr><th>البياع</th><th>أيام الإجازة</th><th>المستحق</th><th>المسحوبات</th><th>المتبقي</th></tr></thead><tbody>
-      ${commissionRows || `<tr><td colspan="5">لا يوجد بياعون بالعمولة</td></tr>`}
+    <h2>عمولات البياعين</h2><table><thead><tr><th>البياع</th><th>أيام الإجازة</th><th>المستحق</th></tr></thead><tbody>
+      ${commissionRows || `<tr><td colspan="3">لا يوجد بياعون بالعمولة</td></tr>`}
     </tbody></table>
-    <h2>الرواتب الثابتة</h2><table><thead><tr><th>البياع</th><th>المستحق</th><th>المسحوبات</th><th>المتبقي</th></tr></thead><tbody>
-      ${fixedRows || `<tr><td colspan="4">لا توجد رواتب ثابتة</td></tr>`}
+    <h2>الرواتب الثابتة</h2><table><thead><tr><th>البياع</th><th>المستحق</th></tr></thead><tbody>
+      ${fixedRows || `<tr><td colspan="2">لا توجد رواتب ثابتة</td></tr>`}
     </tbody></table>
     `;
   printPdf(`تقرير المصروفات - ${meta()[1]}`, `الفترة: من ${period.from} إلى ${period.to}`, content);
@@ -1324,7 +1342,6 @@ function exportProfitPdf() {
   const shop = st();
   const p = profitCalc();
   const advances = sellerAdvanceSummary().withdrawals;
-  const withdrawalTotal = fl(shop.withdrawals || []).reduce((sum, x) => sum + n(x.amount), 0);
   const sellerRows = (shop.sellers || []).map(s => {
     const due = n(p.salaryBySeller?.[s.id]);
     const advance = n(advances[s.name]);
@@ -1337,7 +1354,7 @@ function exportProfitPdf() {
   }).join("");
   const partnerRows = (shop.partners || []).map(x => `<tr><td>${x.name}</td><td>${m(x.percent)}%</td><td>${m(p.netProfit * n(x.percent) / 100)}</td></tr>`).join("");
   const content = `<div class="summary-grid">
-      <div class="metric">مصروفات المحل<b>${m(p.normalExpenses + p.traderPayments + withdrawalTotal)}</b></div>
+      <div class="metric">مصروفات المحل<b>${m(p.normalExpenses + p.traderPayments)}</b></div>
       <div class="metric">المرتبات
         <small>عمولات: ${m(p.salariesTotal)} | ثابتة: ${m(p.fixedSalariesTotal)}</small>
       </div>
@@ -1482,8 +1499,8 @@ function vacations() {
         ${record.id ? `<button class="light" onclick="edit=null; draw()">إلغاء</button>` : ""}
       </div>
     ` : `<p class="notice">أضف البياعين في صفحة البياعين أولًا.</p>`}
-    <p class="notice"></p>
-    <p class="notice"></p>
+    <p class="notice">أيام الإجازة تُحسب شاملة يوم البداية ويوم النهاية.</p>
+    <p class="notice">مستحق كل يوم يتوزع بالتساوي على البياعين غير المجازين في ذلك اليوم.</p>
     <div class="table-scroll"><table>
       <tr><th>الشهر</th><th>البياع</th><th>من يوم</th><th>إلى يوم</th><th>عدد الأيام</th><th>إجراءات</th></tr>
       ${entries.map(v => {
